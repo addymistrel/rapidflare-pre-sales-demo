@@ -1,0 +1,8 @@
+problem-statement.pdf
+.venv/
+__pycache__/
+*.pyc
+.env
+~$*.xlsx
+.~lock.*#
+fde-datasheets/

@@ -150,6 +150,24 @@ One workbook with six sheets: About, plus five data sheets.
   unsupported. Without it, the model added plausible but unstated details (e.g. "LPDDR4", "eMMC", "USB 3.2").
 - Handles Groq free-tier rate limits (it waits and retries).
 
+**Where the agent fell short** (each recorded answer in `demo/demo_queries.md` carries a written FDE review)
+- **Small unsupported details still get through** with `gpt-oss-120b`, even with the grounding check. Examples: a
+  product's TOPS labelled "INT8" when its datasheet doesn't say so; a partner system described with the related
+  module's memory size; an occasional wrong page number; "higher power envelope" framed as a benefit for a
+  hot environment. The key facts (values, pages and the recommended product) were correct in all 5 queries.
+- **The model doesn't take the same path on every run**, even at temperature 0. One run skipped `get_product` and gave a thin answer.
+  Fixed in the tools, not the prompt: `filter_products` now returns each match's key specs with citations.
+- **Tool design mattered more than prompting.** Three of the biggest fixes were deterministic:
+  - `possible_matches` names exactly which values are unknown.
+  - A spec that doesn't apply to a category isn't reported as "unknown".
+  - Duplicate tool calls are short-circuited.
+- **Smaller models** (`gpt-oss-20b`, `qwen3.8-27b`) either invented values or produced malformed tool calls.
+- **Free-tier budget:** 200k tokens/day for gpt-oss-120b; one question costs ~10–25k tokens.
+
+**What I would change:** use a stronger model for the grounding check, or make it deterministic (extract every
+number and page from the answer and match it against the tool results in code). Add an eval suite that scores answers
+against the verified expected facts in `demo/DEMO_PACK.md`. Use a paid tier for live calls.
+
 ---
 
 ## Automating this for many companies

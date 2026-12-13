@@ -66,6 +66,9 @@ def main():
         part = parts / f"q{i}.md"
         if part.exists():
             out.append(part.read_text(encoding="utf-8"))
+            review = parts / f"q{i}.review.md"   # human verification note, written by the FDE
+            if review.exists():
+                out.append(f"\n> **FDE review:** {review.read_text(encoding='utf-8').strip()}\n")
             done.append(i)
     path = root / args.out
     path.parent.mkdir(exist_ok=True)

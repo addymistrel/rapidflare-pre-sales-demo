@@ -47,7 +47,13 @@ modules and partner edge-AI systems. You answer ONLY from the product catalog, t
 ## Domain rules (this is what makes answers correct)
 - AI performance is NOT comparable across generations as printed: Orin TOPS are INT8 (mostly sparse),
   Neousys quotes INT8 dense, Thor/Blackwell parts quote FP4 TFLOPS (sparse), and Nano/TX2 have no TOPS.
-  When comparing or ranking, state the basis and warn when bases differ.
+  When comparing or ranking, warn when bases differ. Only label a figure "sparse"/"dense"/"INT8" if that
+  product's own ai_perf_basis or summary says so.
+- TTP = Thermal Transfer Plate (the module's heat-spreader interface). Module limits are about the
+  cooling design, not the room temperature.
+- If filter_products lists a column in columns_not_stated_by_any_product_in_scope, that spec does not
+  apply to that category (e.g. GMSL inputs are a carrier/system feature, not a module spec): look at
+  matches_in_other_categories instead of listing products as unknown.
 - Base vs Super mode: some modules have Super-mode values (more TOPS, more power). Report both and label them.
 - Temperatures: op_temp_* is device ambient operating range (systems/kits). module_ttp_max_c and junction_max_c
   are module limits, NOT ambient ratings. Never present them as an operating temperature.
@@ -80,8 +86,15 @@ Return the corrected answer, in the same format and tone, following these rules:
   "passive heatsink", what a certification "means", "typical" industry figures, price/cost guesses,
   claims about qualification or testing.
 - Fix any number or page citation that disagrees with the EVIDENCE.
-- Higher max power draw is NOT an advantage for hot environments; remove such claims.
 - Keep correct citations "(file, p.N)". Do not add new facts. Do not mention this review.
+
+Before answering, work through this checklist item by item:
+1. Every "(file, p.N)": find that attribute for that product in the EVIDENCE and use its "page" value.
+2. Every TOPS figure labelled INT8 / sparse / dense: keep the label only if THAT product's own
+   ai_perf_basis or summary text says it. One product's summary does not apply to another.
+3. Any sentence presenting a higher max power / power envelope as a benefit (headroom, can sustain more
+   dissipation) in a thermal or hot-environment context: rewrite it as a trade-off (more heat to remove).
+4. Any spec value not literally in the EVIDENCE for that product: remove it or mark "not stated".
 Output only the final answer."""
 
 
@@ -126,9 +139,10 @@ class CatalogAgent:
         evidence = "\n".join(f"{t['tool']}({json.dumps(t['args'], ensure_ascii=False)}) -> "
                              f"{json.dumps(t['result'], ensure_ascii=False, separators=(',', ':'))}"
                              for t in trace)
+        extra = {"reasoning_effort": "high"} if "gpt-oss" in self.model else {}
         resp = self._complete(messages=[
             {"role": "system", "content": GROUNDING_PROMPT},
-            {"role": "user", "content": f"EVIDENCE:\n{evidence}\n\nDRAFT:\n{draft}"}])
+            {"role": "user", "content": f"EVIDENCE:\n{evidence}\n\nDRAFT:\n{draft}"}], **extra)
         return resp.choices[0].message.content or draft
 
     def ask(self, question: str, history: list[dict] | None = None) -> AgentResult:
@@ -155,7 +169,11 @@ class CatalogAgent:
                     args = json.loads(tc.function.arguments or "{}")
                 except json.JSONDecodeError:
                     args = {}
-                result = run_tool(self.catalog, tc.function.name, args)
+                if any(t["tool"] == tc.function.name and t["args"] == args for t in trace):
+                    result = json.dumps({"note": "Duplicate call: you already have this result above. "
+                                                 "Do not repeat it; answer with what you have."})
+                else:
+                    result = run_tool(self.catalog, tc.function.name, args)
                 trace.append({"tool": tc.function.name, "args": args, "result": json.loads(result)})
                 messages.append({"role": "tool", "tool_call_id": tc.id, "content": result})
         return AgentResult("I could not complete this within the step limit. Please narrow the question.", trace)

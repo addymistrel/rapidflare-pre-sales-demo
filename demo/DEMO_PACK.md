@@ -2,7 +2,7 @@
 
 **For:** Sales rep · **Call:** Thursday, 30 min · **Dry run:** Tuesday
 **On their side:** Director of Applications Engineering + 2 people from Sales
-**Status:** DRAFT. The 5 recorded agent answers are added after the final recording run.
+**Status:** Agent answers recorded in [`demo_queries.md`](demo_queries.md) (model `openai/gpt-oss-120b`). Each has an FDE review note. All 5 got the key facts and the recommended product right. Q2 and Q4 contain small errors, which are listed in their review notes so you can correct them on the call.
 
 ---
 

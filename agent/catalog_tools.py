@@ -14,6 +14,11 @@ import pandas as pd
 
 CATALOG = Path(__file__).resolve().parent.parent / "output" / "catalog.xlsx"
 
+HIGHLIGHT_COLS = ["manufacturer", "module_family", "compute_module", "ai_tops", "ai_tops_super",
+                  "fp4_tflops", "memory_gb", "power_w_max", "op_temp_min_c", "op_temp_max_c",
+                  "cooling", "power_input_v_min", "power_input_v_max", "certifications",
+                  "application_domains", "ip_rating"]
+
 
 def _norm(s: str) -> str:
     return re.sub(r"[^a-z0-9]", "", str(s).lower())
@@ -186,6 +191,10 @@ class Catalog:
                 return {"error": f"Unknown column '{col}'.", "did_you_mean": close}
             used_cols.append(col)
 
+        # A column that no product in scope states at all (e.g. GMSL inputs for modules) is
+        # "not applicable" here; don't turn every product into a "possible match" because of it.
+        not_applicable = [c for c in used_cols if df[c].isna().all()]
+
         matches, possible, eol_excluded = [], [], []
         for _, r in df.iterrows():
             results = {c["column"]: self._check(r[c["column"]], c.get("op", "="), c.get("value"))
@@ -199,12 +208,19 @@ class Catalog:
                 if exclude_eol and is_eol:
                     eol_excluded.append(r.product_name)
                     continue
+                # Headline specs ride along with every match, so the agent can justify a
+                # recommendation even if it doesn't call get_product afterwards.
+                highlights = {c: _clean(r[c]) for c in HIGHLIGHT_COLS
+                              if c not in used_cols and _clean(r[c]) is not None}
+                cites.update({c: self.cite(r.product_id, c) for c in highlights if self.cite(r.product_id, c)})
                 item = {"product_name": r.product_name, "product_category": r.product_category,
-                        "lifecycle_status": _clean(r.lifecycle_status), **values, "citations": cites}
+                        "lifecycle_status": _clean(r.lifecycle_status), **values,
+                        "key_specs": highlights, "citations": cites}
                 if sort_by and sort_by in r.index:
                     item[sort_by] = _clean(r[sort_by])
                 matches.append(item)
-            else:  # no failures, but some values not stated
+            elif not any(results[c] == "unknown" and c in not_applicable for c in results):
+                # no failures, some values not stated (and the column is used in this category)
                 possible.append({"product_name": r.product_name,
                                  "lifecycle_status": _clean(r.lifecycle_status),
                                  "meets": {c: values[c] for c, v in results.items() if v == "pass"},
@@ -228,6 +244,7 @@ class Catalog:
             "match_count": len(matches),
             "matches": matches[:limit],
             "matches_in_other_categories": other,
+            "columns_not_stated_by_any_product_in_scope": not_applicable,
             "possible_matches": possible,
             "eol_matches_excluded": eol_excluded,
             "note": ("possible_matches meet every stated requirement but the datasheet is silent on the "

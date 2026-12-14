@@ -51,6 +51,43 @@ flowchart LR
 
 ---
 
+## Which datasheet information matters for the agent, and why
+
+I started from the questions the prospect's applications engineers get all day, not from the PDFs:
+**"which product fits my spec?"**, **"how do these two compare?"** and **"where is that value in the
+datasheet?"**. A field earns a typed, filterable column if one of those questions depends on it.
+Everything else is still kept, word for word, in the `Specs` sheet.
+
+| Information | Coverage (of 20) | Why the agent needs it | Example question it unlocks |
+|---|---|---|---|
+| **Product type**: module / dev kit / board kit / partner system | 20 (derived) | A module needs a carrier board, while a system is a complete box. Recommending a bare module to someone who asked for "a box" is a wrong answer. | "I need a ready-to-deploy box for…" |
+| **Compatibility**: platform, module family, module inside a system | 20 / 20 / 3 | Links partner systems to the modules they're built on. These links don't exist inside any single PDF. | "Which systems use the Xavier NX?" |
+| **AI performance**: TOPS, Super-mode TOPS, **TOPS basis**, FP4 / FP32 TFLOPS | 15 / 5 / **2** / 4 / 15 | The first thing customers compare. The basis is kept separately because the figures are **not comparable** across generations (INT8 sparse vs dense vs Blackwell FP4). | "What's the most powerful module under 40 W?" |
+| **Compute**: GPU architecture, CUDA / Tensor / CPU cores, NVDLA | 15 / 15 / 11 / 15 / 10 | Matching against software requirements, and comparing within a family. | "Does it have Tensor cores / DLA?" |
+| **Memory**: size, type, bandwidth (base and Super) | 19 / 15 / 14 / 3 | Model size and the number of camera streams are usually limited by memory. | "At least 16 GB for an LLM at the edge" |
+| **Power**: module envelope (base and Super), system input voltage, max consumption, PoE budget | 14 / 4 / 5 / 2 / 1 | Power budgets are a hard design constraint. The input voltage range decides whether a box runs on 12 V, 24 V or a rail or vehicle supply. | "Runs from 24 V", "under 25 W" |
+| **Thermal**: device ambient min/max, module TTP max, junction max, cooling, conditions | 6 / 7 / 5 / 4 / 4 | Kept as **three separate temperature types**. Quoting a module's 85 °C plate limit as an ambient rating is a classic, costly mistake. | "Works at −20 °C", "fanless" |
+| **I/O**: Ethernet ports and speed, PoE ports and standard, USB, CAN, serial, DIO, M.2, cameras (MIPI / GMSL), display | 5–7 (systems and kits) | Integrators choose a box by its ports. These are the most common hard requirements for partner systems. | "≥2 PoE ports and CAN" |
+| **Ruggedness and compliance**: certifications, IP rating, shock, vibration, humidity, mounting | 5 / 2 / 5 / 5 / 4 / 3 | Industrial, rail and outdoor projects are ruled in or out by certifications (e.g. EN50155 for railway). | "Railway-certified box" |
+| **Lifecycle and software**: lifecycle status, JetPack version | 5 / 3 | Customers must not design in an EOL part. The JetPack version decides which software stack runs. | "Is it still in production?" |
+| **Mechanical**: form factor / connector, dimensions, weight | 12 / 6 / 5 | Fit and pin compatibility (e.g. AGX Orin Industrial is pin-compatible with AGX Orin). | "Will it fit my enclosure / carrier?" |
+| **Provenance**: source file and page for every value | all 466 | The prospect's third question is literally "where is the value in the datasheet". This also makes every answer checkable, which is what sets us apart from a generic chatbot. | "Where does it say that?" |
+
+**Deliberately given less weight**
+- **Marketplace Listings and Partner Programs** (4 and 5 products): the same value for every partner system ("NVIDIA Jetson Marketplace", "Jetson
+  Partner Network"), so they never help tell products apart. They're kept in `Specs` but don't matter for answers.
+- **The summary paragraph** is kept as text, with page 1 as its source, not parsed into columns: it is free text, and the pipeline
+  may not use an LLM. Facts that appear *only* there (the $249 price, the IGX Orin 700's 125 W, ECC, 10-year lifecycle) are
+  flagged in `QA_Log` so the agent and a reviewer know they exist.
+- **Values that are only "Yes"** (e.g. `PoE: Yes`) are kept, but the agent filters on the count (`PoE Port Count`) whenever one exists,
+  because "has PoE" doesn't answer "can I power 2 cameras?".
+
+**What's missing from the datasheets, and therefore from the catalog:** price (except one dev kit), stock, lead time, OS
+support, benchmarks. The agent says so instead of guessing (demo query 5), and these are the first questions for Sales
+about connecting other data sources.
+
+---
+
 ## Catalog format, and why
 
 One workbook with six sheets: About, plus five data sheets.
